@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ZoneType {
+  DOORWAY
+  STORAGE
+  PERSONAL
+  VEHICLE
+  UNKNOWN
+}
+
+enum ReaderType {
+  RFID_PORTAL
+  RFID_ZONE
+  NFC_READER
+  MANUAL
+}
+
+enum ItemStatus {
+  HOME
+  OUT
+  MISPLACED
+  UNKNOWN
+}
+
+enum MovementType {
+  ENTERED_ZONE
+  EXITED_ZONE
+  MOVED_ZONE
+  LEFT_HOME
+  RETURNED_HOME
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ItemPriority {
+  LOW
+  NORMAL
+  HIGH
+  ESSENTIAL
+}
+
+model User {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  name        String
+  householdId String    @map("household_id")
+  household   Household @relation(fields: [householdId], references: [id])
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Household {
+  id        String   @id @default(uuid())
+  name      String
+  users     User[]
+  zones     Zone[]
+  items     Item[]
+  kits      Kit[]
+  readers   Reader[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("households")
+}
+
+model Zone {
+  id          String   @id @default(uuid())
+  name        String
+  type        ZoneType
+  householdId String   @map("household_id")
+  household   Household @relation(fields: [householdId], references: [id])
+  readers     Reader[]
+  defaultItems Item[]  @relation("DefaultZone")
+  itemStates  ItemState[]
+  movementEventsFrom MovementEvent[] @relation("FromZone")
+  movementEventsTo   MovementEvent[] @relation("ToZone")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("zones")
+}
+
+model Reader {
+  id          String     @id @default(uuid())
+  name        String
+  type        ReaderType
+  zoneId      String     @map("zone_id")
+  zone        Zone       @relation(fields: [zoneId], references: [id])
+  householdId String     @map("household_id")
+  household   Household  @relation(fields: [householdId], references: [id])
+  rawReads    RawReadEvent[]
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@map("readers")
+}
+
+model Item {
+  id            String       @id @default(uuid())
+  name          String
+  priority      ItemPriority @default(NORMAL)
+  householdId   String       @map("household_id")
+  household     Household    @relation(fields: [householdId], references: [id])
+  defaultZoneId String?      @map("default_zone_id")
+  defaultZone   Zone?        @relation("DefaultZone", fields: [defaultZoneId], references: [id])
+  tags          Tag[]
+  kitItems      KitItem[]
+  state         ItemState?
+  movementEvents MovementEvent[]
+  alertEvents   AlertEvent[]
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@map("items")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  epc       String   @unique
+  itemId    String   @map("item_id")
+  item      Item     @relation(fields: [itemId], references: [id])
+  rawReads  RawReadEvent[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("tags")
+}
+
+model Kit {
+  id          String    @id @default(uuid())
+  name        String
+  householdId String    @map("household_id")
+  household   Household @relation(fields: [householdId], references: [id])
+  kitItems    KitItem[]
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("kits")
+}
+
+model KitItem {
+  id     String @id @default(uuid())
+  kitId  String @map("kit_id")
+  kit    Kit    @relation(fields: [kitId], references: [id])
+  itemId String @map("item_id")
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  @@unique([kitId, itemId])
+  @@map("kit_items")
+}
+
+model RawReadEvent {
+  id            String   @id @default(uuid())
+  readerId      String   @map("reader_id")
+  reader        Reader   @relation(fields: [readerId], references: [id])
+  tagId         String?  @map("tag_id")
+  tag           Tag?     @relation(fields: [tagId], references: [id])
+  epc           String
+  antennaPort   Int?     @map("antenna_port")
+  rssi          Float?
+  phase         Float?
+  directionHint String?  @map("direction_hint")
+  timestamp     DateTime
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("raw_read_events")
+}
+
+model MovementEvent {
+  id         String       @id @default(uuid())
+  itemId     String       @map("item_id")
+  item       Item         @relation(fields: [itemId], references: [id])
+  type       MovementType
+  fromZoneId String?      @map("from_zone_id")
+  fromZone   Zone?        @relation("FromZone", fields: [fromZoneId], references: [id])
+  toZoneId   String?      @map("to_zone_id")
+  toZone     Zone?        @relation("ToZone", fields: [toZoneId], references: [id])
+  timestamp  DateTime
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@map("movement_events")
+}
+
+model ItemState {
+  id                 String     @id @default(uuid())
+  itemId             String     @unique @map("item_id")
+  item               Item       @relation(fields: [itemId], references: [id])
+  status             ItemStatus @default(UNKNOWN)
+  currentZoneId      String?    @map("current_zone_id")
+  currentZone        Zone?      @relation(fields: [currentZoneId], references: [id])
+  changedFromDefault Boolean    @default(false) @map("changed_from_default")
+  lastSeenAt         DateTime?  @map("last_seen_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  @@map("item_states")
+}
+
+model AlertRule {
+  id          String        @id @default(uuid())
+  name        String
+  severity    AlertSeverity
+  enabled     Boolean       @default(true)
+  description String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@map("alert_rules")
+}
+
+model AlertEvent {
+  id        String        @id @default(uuid())
+  itemId    String        @map("item_id")
+  item      Item          @relation(fields: [itemId], references: [id])
+  severity  AlertSeverity
+  type      String
+  message   String
+  metadata  Json?
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@map("alert_events")
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(uuid())
+  url       String
+  secret    String?
+  enabled   Boolean  @default(true)
+  events    String[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("webhook_endpoints")
+}
