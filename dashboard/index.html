@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IOI Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --card-bg: #12121a;
+    --card-border: #1e1e2e;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --home: #00e676;
+    --out: #ff5252;
+    --misplaced: #ffc107;
+    --unknown: #757575;
+    --essential: #ff1744;
+    --high: #ff9100;
+    --normal: #448aff;
+    --low: #78909c;
+    --accent: #448aff;
+    --font: system-ui, -apple-system, sans-serif;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--card-border);
+    background: var(--card-bg);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-text {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    font-family: var(--mono);
+  }
+
+  .logo-text .letter-i { color: var(--home); }
+  .logo-text .letter-o { color: var(--accent); position: relative; }
+  .logo-text .letter-o::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 18px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .ws-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ws-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--out);
+    transition: background 0.3s;
+  }
+
+  .ws-dot.connected { background: var(--home); box-shadow: 0 0 8px var(--home); }
+
+  /* Alert Banner */
+  .alert-banner {
+    display: none;
+    padding: 12px 24px;
+    font-weight: 600;
+    font-size: 14px;
+    animation: bannerSlide 0.3s ease-out;
+    position: relative;
+  }
+
+  .alert-banner.critical { background: #ff174433; color: var(--essential); border-bottom: 2px solid var(--essential); }
+  .alert-banner.warning { background: #ff910033; color: var(--misplaced); border-bottom: 2px solid var(--misplaced); }
+  .alert-banner.info { background: #448aff22; color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+  .alert-banner .dismiss {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 18px;
+    opacity: 0.7;
+  }
+
+  .alert-banner .dismiss:hover { opacity: 1; }
+
+  @keyframes bannerSlide { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* Main Layout */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    height: calc(100vh - 57px);
+  }
+
+  /* Item Grid */
+  .items-section {
+    padding: 20px 24px;
+    overflow-y: auto;
+    grid-row: 1 / 3;
+  }
+
+  .section-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+    font-weight: 600;
+  }
+
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .item-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 16px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .item-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    border-radius: 8px 0 0 8px;
+  }
+
+  .item-card.status-HOME::before { background: var(--home); }
+  .item-card.status-OUT::before { background: var(--out); }
+  .item-card.status-MISPLACED::before { background: var(--misplaced); }
+  .item-card.status-UNKNOWN::before { background: var(--unknown); }
+
+  .item-card.pulse {
+    animation: cardPulse 0.8s ease-out;
+  }
+
+  @keyframes cardPulse {
+    0% { box-shadow: 0 0 0 0 rgba(68, 138, 255, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(68, 138, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(68, 138, 255, 0); }
+  }
+
+  .item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+
+  .item-name {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .priority-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .priority-ESSENTIAL { background: var(--essential); color: #fff; }
+  .priority-HIGH { background: var(--high); color: #fff; }
+  .priority-NORMAL { background: var(--normal); color: #fff; }
+  .priority-LOW { background: var(--low); color: #fff; }
+
+  .item-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .status-HOME .status-dot { background: var(--home); box-shadow: 0 0 6px var(--home); }
+  .status-OUT .status-dot { background: var(--out); box-shadow: 0 0 6px var(--out); }
+  .status-MISPLACED .status-dot { background: var(--misplaced); box-shadow: 0 0 6px var(--misplaced); }
+  .status-UNKNOWN .status-dot { background: var(--unknown); }
+
+  .status-HOME { color: var(--home); }
+  .status-OUT { color: var(--out); }
+  .status-MISPLACED { color: var(--misplaced); }
+  .status-UNKNOWN { color: var(--unknown); }
+
+  .item-meta {
+    font-size: 12px;
+    color: var(--text-dim);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .changed-indicator {
+    color: var(--misplaced);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* Kit Panel */
+  .sidebar {
+    border-left: 1px solid var(--card-border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .kits-section {
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--card-border);
+    overflow-y: auto;
+    flex-shrink: 0;
+    max-height: 40%;
+  }
+
+  .kit-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+
+  .kit-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .kit-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .kit-status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .kit-status-dot.complete { background: var(--home); box-shadow: 0 0 6px var(--home); }
+  .kit-status-dot.partial { background: var(--misplaced); box-shadow: 0 0 6px var(--misplaced); }
+  .kit-status-dot.incomplete { background: var(--out); box-shadow: 0 0 6px var(--out); }
+
+  .kit-items {
+    list-style: none;
+    font-size: 12px;
+  }
+
+  .kit-items li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    color: var(--text-dim);
+  }
+
+  .kit-items li .kit-item-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+
+  .kit-items li.present .kit-item-dot { background: var(--home); }
+  .kit-items li.missing .kit-item-dot { background: var(--out); }
+  .kit-items li.missing { color: var(--out); font-weight: 600; }
+
+  /* Event Feed */
+  .feed-section {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .event-list {
+    list-style: none;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+
+  .event-list li {
+    padding: 6px 8px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+    border-left: 3px solid transparent;
+    animation: feedSlide 0.2s ease-out;
+  }
+
+  @keyframes feedSlide { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+
+  .event-list li.type-movement { border-left-color: var(--accent); }
+  .event-list li.type-alert-CRITICAL { border-left-color: var(--essential); background: #ff174411; }
+  .event-list li.type-alert-WARNING { border-left-color: var(--misplaced); background: #ffc10711; }
+  .event-list li.type-alert-INFO { border-left-color: var(--home); }
+  .event-list li.type-state { border-left-color: var(--home); }
+
+  .event-time {
+    color: var(--text-dim);
+    margin-right: 6px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto;
+    }
+    .sidebar { border-left: none; border-top: 1px solid var(--card-border); }
+    .items-section { max-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div>
+      <div class="logo-text"><span class="letter-i">I</span><span class="letter-o">O</span><span class="letter-i">I</span></div>
+      <div class="logo-sub">Real-Time Dashboard</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <span id="lastUpdated">--</span>
+    <div class="ws-status">
+      <div class="ws-dot" id="wsDot"></div>
+      <span id="wsLabel">Disconnected</span>
+    </div>
+  </div>
+</div>
+
+<div class="alert-banner" id="alertBanner">
+  <span id="alertBannerText"></span>
+  <button class="dismiss" onclick="dismissBanner()">&times;</button>
+</div>
+
+<div class="main">
+  <div class="items-section">
+    <div class="section-title">Items</div>
+    <div class="items-grid" id="itemsGrid"></div>
+  </div>
+  <div class="sidebar">
+    <div class="kits-section">
+      <div class="section-title">Kits</div>
+      <div id="kitsPanel"></div>
+    </div>
+    <div class="feed-section">
+      <div class="section-title">Live Feed</div>
+      <ul class="event-list" id="eventFeed"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // --- State ---
+  let items = [];
+  let kits = [];
+  let ws = null;
+  let reconnectDelay = 1000;
+  const MAX_FEED = 50;
+  const API = window.location.origin;
+
+  // --- DOM refs ---
+  const itemsGrid = document.getElementById('itemsGrid');
+  const kitsPanel = document.getElementById('kitsPanel');
+  const eventFeed = document.getElementById('eventFeed');
+  const wsDot = document.getElementById('wsDot');
+  const wsLabel = document.getElementById('wsLabel');
+  const lastUpdated = document.getElementById('lastUpdated');
+  const alertBanner = document.getElementById('alertBanner');
+  const alertBannerText = document.getElementById('alertBannerText');
+
+  // --- Time ---
+  function relativeTime(ts) {
+    if (!ts) return 'never';
+    const diff = Date.now() - new Date(ts).getTime();
+    if (diff < 60000) return Math.max(1, Math.floor(diff / 1000)) + 's ago';
+    if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+    return Math.floor(diff / 86400000) + 'd ago';
+  }
+
+  function timeStr(ts) {
+    if (!ts) return '--:--:--';
+    return new Date(ts).toLocaleTimeString();
+  }
+
+  // --- Render Items ---
+  function renderItems() {
+    itemsGrid.innerHTML = '';
+    for (const item of items) {
+      const state = item.state || {};
+      const status = state.status || 'UNKNOWN';
+      const zoneName = state.currentZone?.name || state.currentZoneName || '--';
+      const changed = state.changedFromDefault;
+
+      const card = document.createElement('div');
+      card.className = 'item-card status-' + status;
+      card.id = 'item-' + item.id;
+      card.innerHTML = `
+        <div class="item-header">
+          <span class="item-name">${item.name}</span>
+          <span class="priority-badge priority-${item.priority}">${item.priority}</span>
+        </div>
+        <div class="item-status status-${status}">
+          <span class="status-dot"></span>
+          ${status}
+        </div>
+        <div class="item-meta">
+          <span>Zone: ${zoneName}</span>
+          <span>Last seen: ${relativeTime(state.lastSeenAt)}</span>
+          ${changed ? '<span class="changed-indicator">Not in default zone</span>' : ''}
+        </div>
+      `;
+      itemsGrid.appendChild(card);
+    }
+  }
+
+  // --- Render Kits ---
+  function renderKits() {
+    kitsPanel.innerHTML = '';
+    for (const kit of kits) {
+      const kitItems = kit.kitItems || [];
+      let homeCount = 0;
+      const itemEls = [];
+      for (const ki of kitItems) {
+        const item = ki.item || {};
+        const state = item.state || {};
+        const isHome = state.status === 'HOME';
+        if (isHome) homeCount++;
+        itemEls.push(
+          '<li class="' + (isHome ? 'present' : 'missing') + '">' +
+          '<span class="kit-item-dot"></span>' +
+          item.name + (isHome ? '' : ' (missing)') + '</li>'
+        );
+      }
+      const total = kitItems.length;
+      const statusClass = homeCount === total ? 'complete' : homeCount === 0 ? 'incomplete' : 'partial';
+
+      const card = document.createElement('div');
+      card.className = 'kit-card';
+      card.innerHTML = `
+        <div class="kit-header">
+          <span class="kit-name">${kit.name}</span>
+          <span class="kit-status-dot ${statusClass}" title="${homeCount}/${total} home"></span>
+        </div>
+        <ul class="kit-items">${itemEls.join('')}</ul>
+      `;
+      kitsPanel.appendChild(card);
+    }
+  }
+
+  // --- Event Feed ---
+  function addFeedEvent(type, text, severity) {
+    const li = document.createElement('li');
+    let cls = 'type-state';
+    if (type === 'movement') cls = 'type-movement';
+    else if (type === 'alert') cls = 'type-alert-' + (severity || 'INFO');
+    li.className = cls;
+    li.innerHTML = '<span class="event-time">' + timeStr(new Date()) + '</span>' + text;
+    eventFeed.insertBefore(li, eventFeed.firstChild);
+    while (eventFeed.children.length > MAX_FEED) {
+      eventFeed.removeChild(eventFeed.lastChild);
+    }
+  }
+
+  // --- Alert Banner ---
+  let bannerTimeout = null;
+  function showBanner(severity, message) {
+    alertBanner.className = 'alert-banner ' + severity.toLowerCase();
+    alertBannerText.textContent = message;
+    alertBanner.style.display = 'block';
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    if (severity === 'INFO') {
+      bannerTimeout = setTimeout(dismissBanner, 10000);
+    }
+  }
+
+  window.dismissBanner = function() {
+    alertBanner.style.display = 'none';
+    if (bannerTimeout) { clearTimeout(bannerTimeout); bannerTimeout = null; }
+  };
+
+  // --- Pulse card ---
+  function pulseCard(itemId) {
+    const card = document.getElementById('item-' + itemId);
+    if (!card) return;
+    card.classList.remove('pulse');
+    void card.offsetWidth;
+    card.classList.add('pulse');
+  }
+
+  // --- Update item state ---
+  function updateItemState(data) {
+    const itemId = data.itemId;
+    const idx = items.findIndex(i => i.id === itemId);
+    if (idx !== -1) {
+      items[idx].state = { ...items[idx].state, ...data };
+      renderItems();
+      pulseCard(itemId);
+    }
+    lastUpdated.textContent = timeStr(new Date());
+  }
+
+  // --- WebSocket ---
+  function connectWS() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = proto + '//' + window.location.host + '/api/v1/ws';
+    ws = new WebSocket(url);
+
+    ws.onopen = function() {
+      wsDot.classList.add('connected');
+      wsLabel.textContent = 'Connected';
+      reconnectDelay = 1000;
+    };
+
+    ws.onclose = function() {
+      wsDot.classList.remove('connected');
+      wsLabel.textContent = 'Reconnecting...';
+      setTimeout(connectWS, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+    };
+
+    ws.onerror = function() {
+      ws.close();
+    };
+
+    ws.onmessage = function(evt) {
+      let msg;
+      try { msg = JSON.parse(evt.data); } catch { return; }
+
+      if (msg.type === 'state_update') {
+        const d = msg.data || msg;
+        updateItemState(d);
+        addFeedEvent('state', (d.itemName || 'Item') + ' → ' + (d.status || '?'), null);
+      } else if (msg.type === 'movement') {
+        const d = msg.data || msg;
+        updateItemState({ itemId: d.itemId, status: d.type === 'LEFT_HOME' ? 'OUT' : 'HOME', lastSeenAt: d.timestamp });
+        addFeedEvent('movement', (d.itemName || 'Item') + ' ' + (d.type || 'moved'), null);
+        // Refresh full state for accuracy
+        fetchData();
+      } else if (msg.type === 'alert') {
+        const d = msg.data || msg;
+        addFeedEvent('alert', d.message || 'Alert', d.severity);
+        showBanner(d.severity || 'INFO', d.message || 'Alert triggered');
+        fetchData();
+      }
+    };
+  }
+
+  // --- Fetch initial data ---
+  async function fetchData() {
+    try {
+      const [itemsRes, kitsRes] = await Promise.all([
+        fetch(API + '/api/v1/items'),
+        fetch(API + '/api/v1/kits'),
+      ]);
+      if (itemsRes.ok) {
+        items = await itemsRes.json();
+        renderItems();
+      }
+      if (kitsRes.ok) {
+        kits = await kitsRes.json();
+        renderKits();
+      }
+      lastUpdated.textContent = timeStr(new Date());
+    } catch (e) {
+      console.error('Fetch error:', e);
+    }
+  }
+
+  async function fetchAlerts() {
+    try {
+      const res = await fetch(API + '/api/v1/alerts?limit=20');
+      if (res.ok) {
+        const alerts = await res.json();
+        for (let i = alerts.length - 1; i >= 0; i--) {
+          const a = alerts[i];
+          addFeedEvent('alert', a.message || 'Alert', a.severity);
+        }
+      }
+    } catch (e) {
+      console.error('Alerts fetch error:', e);
+    }
+  }
+
+  // --- Init ---
+  fetchData().then(fetchAlerts);
+  connectWS();
+
+  // Refresh relative timestamps every 30s
+  setInterval(function() {
+    renderItems();
+  }, 30000);
+})();
+</script>
+</body>
+</html>

@@ -185,6 +185,80 @@ wscat -c ws://localhost:3000/api/v1/ws
 curl http://localhost:3000/api/v1/ws-status
 ```
 
+## Simulation
+
+Test the full IOI pipeline without hardware using the simulation scripts.
+
+### Full Simulation
+
+Runs a complete "day in the life" scenario — morning prep, leaving home, partial leave with alerts, coming home, and evening misplacement:
+
+```bash
+npm run simulate
+```
+
+Options:
+- `--base-url URL` — target API (default: `http://localhost:3000`)
+- `--speed N` — speed multiplier, e.g. `2` for 2x speed (default: `1`)
+- `--interactive` — pause between phases, press Enter to advance
+
+```bash
+# Fast run against Bob deployment
+npm run simulate -- --base-url http://localhost:3001 --speed 5
+
+# Interactive mode
+npm run simulate -- --interactive
+```
+
+### Quick Test
+
+Fire a single read event to verify the pipeline is working end-to-end:
+
+```bash
+npm run quick-test
+```
+
+## Real-Time Dashboard
+
+IOI includes a built-in dark-themed monitoring dashboard served at `/dashboard/`.
+
+Open `http://localhost:3000/dashboard/` in your browser to see:
+- **Item Status Grid** — live cards for each item with status, zone, and priority
+- **Kit Status Panel** — kit completeness with missing item indicators
+- **Live Event Feed** — scrolling feed of movements, alerts, and state changes
+- **Alert Banners** — prominent notifications for CRITICAL and WARNING alerts
+
+The dashboard connects via WebSocket and updates in real-time as events flow through the system.
+
+## Bob Deployment (Mac Mini M4)
+
+Production deployment config for running IOI on a Mac Mini M4 alongside other services (e.g., AI-Server).
+
+Ports are offset to avoid conflicts:
+| Service | Port |
+|---------|------|
+| IOI API | 3001 |
+| PostgreSQL | 5433 |
+| Redis | 6380 |
+
+### Deploy
+
+```bash
+# First deployment (with seed data)
+npm run deploy:bob -- --seed
+
+# Subsequent deployments
+npm run deploy:bob
+```
+
+The deploy script pulls latest code, builds Docker images, starts services, runs migrations, and optionally seeds.
+
+### Manual Docker Compose
+
+```bash
+docker compose -f docker-compose.bob.yml up -d
+```
+
 ## Testing
 
 ```bash
@@ -202,6 +276,9 @@ npm test
 
 ## Future Roadmap
 
+- [x] Simulation scripts (full scenario + quick test)
+- [x] Real-time monitoring dashboard
+- [x] Production deployment config (Bob / Mac Mini M4)
 - Hardware integrations (RFID/NFC reader protocols)
 - Home Assistant / Control4 integration
 - Mobile app (React Native)

@@ -1,0 +1,78 @@
+# IOI Docker Compose — Bob (Mac Mini M4) Production Deployment
+# Ports: API=3001, Postgres=5433, Redis=6380 (avoids AI-Server conflicts)
+
+services:
+  ioi-api:
+    container_name: ioi-api
+    build: .
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env.bob
+    depends_on:
+      ioi-postgres:
+        condition: service_healthy
+      ioi-redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - ioi-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3001/api/v1/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  ioi-postgres:
+    container_name: ioi-postgres
+    image: postgres:16-alpine
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: ioi
+      POSTGRES_PASSWORD: ioi_secure_password_2026
+      POSTGRES_DB: ioi
+    volumes:
+      - ioi-postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - ioi-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ioi"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ioi-redis:
+    container_name: ioi-redis
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    networks:
+      - ioi-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ioi-postgres-data:
+
+networks:
+  ioi-network:
+    name: ioi-network

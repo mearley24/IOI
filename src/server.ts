@@ -1,7 +1,9 @@
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import sensible from '@fastify/sensible';
+import fastifyStatic from '@fastify/static';
 import { config } from './config/index.js';
 import { logger } from './lib/logger.js';
 import { itemsRoutes } from './modules/items/items.routes.js';
@@ -24,6 +26,13 @@ export async function buildApp() {
   await app.register(sensible);
   await app.register(websocket);
 
+  // Serve dashboard static files
+  await app.register(fastifyStatic, {
+    root: path.join(process.cwd(), 'dashboard'),
+    prefix: '/dashboard/',
+    decorateReply: false,
+  });
+
   // Health endpoint
   app.get('/api/v1/health', async (_request, reply) => {
     return reply.send({
@@ -31,6 +40,7 @@ export async function buildApp() {
       timestamp: new Date().toISOString(),
       environment: config.NODE_ENV,
       version: '1.0.0',
+      dashboard: '/dashboard/',
     });
   });
 
